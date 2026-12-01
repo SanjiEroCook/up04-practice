@@ -14,7 +14,7 @@
           x: Math.random() * W, y: Math.random() * H,
           r: Math.random() * 1.4 + .3, p: Math.random() * Math.PI * 2,
           s: .008 + Math.random() * .02,
-          c: Math.random() < .12 ? '167,139,250' : (Math.random() < .25 ? '125,211,252' : '219,228,255')
+          c: Math.random() < .12 ? '255,112,67' : (Math.random() < .25 ? '255,167,38' : '219,228,255')
         });
       }
     }
