@@ -1,33 +1,61 @@
-/* Starfield + constellation interactivity — Учебная практика 04 */
+/* Дневник практики — фон «линованный лист» + лента журнала */
 (function () {
-  // ---------- starfield background ----------
+  // ---------- фон: линованная бумага + плавающие фигуры ----------
   var canvas = document.getElementById('stars');
   if (canvas) {
-    var ctx = canvas.getContext('2d'), W, H, stars = [];
+    var ctx = canvas.getContext('2d'), W, H, shapes = [];
+    var COLORS = ['30,111,84', '140,47,57', '38,36,29'];
     function resize() {
       W = canvas.width = window.innerWidth;
       H = canvas.height = window.innerHeight;
-      stars = [];
-      var n = Math.min(220, Math.floor(W * H / 9000));
+      shapes = [];
+      var n = Math.min(26, Math.floor(W * H / 60000));
       for (var i = 0; i < n; i++) {
-        stars.push({
+        shapes.push({
+          kind: i % 3,                       // 0 круг, 1 квадрат, 2 треугольник
           x: Math.random() * W, y: Math.random() * H,
-          r: Math.random() * 1.4 + .3, p: Math.random() * Math.PI * 2,
-          s: .008 + Math.random() * .02,
-          c: Math.random() < .12 ? '255,112,67' : (Math.random() < .25 ? '255,167,38' : '219,228,255')
+          r: 8 + Math.random() * 26,
+          vx: (Math.random() - .5) * .18,
+          vy: (Math.random() - .5) * .14,
+          rot: Math.random() * Math.PI * 2,
+          vr: (Math.random() - .5) * .004,
+          c: COLORS[Math.floor(Math.random() * COLORS.length)],
+          a: .05 + Math.random() * .07
         });
       }
     }
+    function drawShape(s) {
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.rot);
+      ctx.strokeStyle = 'rgba(' + s.c + ',' + s.a + ')';
+      ctx.fillStyle = 'rgba(' + s.c + ',' + (s.a * .6) + ')';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      if (s.kind === 0) { ctx.arc(0, 0, s.r, 0, Math.PI * 2); }
+      else if (s.kind === 1) { ctx.rect(-s.r, -s.r, s.r * 2, s.r * 2); }
+      else { ctx.moveTo(0, -s.r); ctx.lineTo(s.r, s.r); ctx.lineTo(-s.r, s.r); ctx.closePath(); }
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
     function tick() {
       ctx.clearRect(0, 0, W, H);
-      for (var i = 0; i < stars.length; i++) {
-        var st = stars[i];
-        st.p += st.s;
-        var a = .25 + Math.abs(Math.sin(st.p)) * .75;
-        ctx.beginPath();
-        ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(' + st.c + ',' + a + ')';
-        ctx.fill();
+      // линовка тетради
+      ctx.strokeStyle = 'rgba(30,111,84,.07)';
+      ctx.lineWidth = 1;
+      var step = 34, off = (performance.now() / 160) % step;
+      for (var y = -off; y < H + step; y += step) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(140,47,57,.08)';
+      ctx.beginPath(); ctx.moveTo(70, 0); ctx.lineTo(70, H); ctx.stroke();
+      // фигуры
+      for (var i = 0; i < shapes.length; i++) {
+        var s = shapes[i];
+        s.x += s.vx; s.y += s.vy; s.rot += s.vr;
+        if (s.x < -60) s.x = W + 60; if (s.x > W + 60) s.x = -60;
+        if (s.y < -60) s.y = H + 60; if (s.y > H + 60) s.y = -60;
+        drawShape(s);
       }
       requestAnimationFrame(tick);
     }
@@ -35,51 +63,17 @@
     resize(); tick();
   }
 
-  // ---------- constellation atlas ----------
+  // ---------- лента журнала: записи практик ----------
   var atlas = document.getElementById('atlas');
-  if (!atlas) return;
-
-  var nodes = [
-    { id: 1, x: 8,  y: 34 },
-    { id: 2, x: 20, y: 70 },
-    { id: 3, x: 33, y: 26 },
-    { id: 4, x: 46, y: 64 },
-    { id: 5, x: 59, y: 24 },
-    { id: 6, x: 72, y: 66 },
-    { id: 7, x: 89, y: 38 }
-  ];
-  var links = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [0, 2], [1, 3], [2, 4], [3, 5], [4, 6]];
-
-  var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  var lines = links.map(function (l) {
-    var ln = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-    ln.dataset.a = l[0]; ln.dataset.b = l[1];
-    svg.appendChild(ln); return ln;
-  });
-  atlas.appendChild(svg);
-
-  function place() {
-    var w = atlas.clientWidth, h = atlas.clientHeight;
-    lines.forEach(function (ln) {
-      var A = nodes[+ln.dataset.a], B = nodes[+ln.dataset.b];
-      ln.setAttribute('x1', A.x / 100 * w); ln.setAttribute('y1', A.y / 100 * h);
-      ln.setAttribute('x2', B.x / 100 * w); ln.setAttribute('y2', B.y / 100 * h);
-    });
-    nodes.forEach(function (n) {
-      n.el.style.left = n.x + '%';
-      n.el.style.top = n.y + '%';
-    });
-  }
+  if (!atlas || !window.PRACTICES) return;
 
   var detail = document.getElementById('detail');
+
   function select(i) {
-    nodes.forEach(function (n, j) { n.el.classList.toggle('sel', j === i); });
-    lines.forEach(function (ln) {
-      ln.classList.toggle('lit', +ln.dataset.a === i || +ln.dataset.b === i);
-    });
+    entries.forEach(function (el, j) { el.classList.toggle('sel', j === i); });
     var d = window.PRACTICES[i];
     detail.innerHTML =
-      '<div class="tag">Практическая работа ' + d.id + '</div>' +
+      '<div class="tag">Запись журнала · практическая работа ' + d.id + '</div>' +
       '<h3>' + d.title + '</h3>' +
       '<p><b>Суть задания:</b> ' + d.task + '</p>' +
       '<p><b>Результат:</b> ' + d.result + '</p>' +
@@ -87,23 +81,24 @@
       '<a class="btn green" href="reports/' + d.file + '" download>Скачать отчёт</a>';
   }
 
-  nodes.forEach(function (n, i) {
+  var entries = window.PRACTICES.map(function (d, i) {
     var el = document.createElement('div');
-    el.className = 'star';
+    el.className = 'entry';
     el.setAttribute('role', 'link');
     el.setAttribute('tabindex', '0');
-    el.setAttribute('aria-label', 'Открыть практику ' + n.id + ': ' + window.PRACTICES[i].title);
-    el.innerHTML = '<div class="dot"></div><div class="name">Практика ' + n.id + '</div>' +
-                   '<div class="go">перейти →</div>';
+    el.setAttribute('aria-label', 'Открыть практику ' + d.id + ': ' + d.title);
+    el.innerHTML =
+      '<div class="num">' + String(d.id).padStart(2, '0') + '</div>' +
+      '<div class="name">' + d.title + '</div>' +
+      '<div class="go">перейти →</div>';
     el.addEventListener('mouseenter', function () { select(i); });
-    el.addEventListener('click', function () { window.open('practice-' + n.id + '.html', '_blank'); });
+    el.addEventListener('click', function () { window.open('practice-' + d.id + '.html', '_blank'); });
     el.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); window.open('practice-' + n.id + '.html', '_blank'); }
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); window.open('practice-' + d.id + '.html', '_blank'); }
     });
     atlas.appendChild(el);
-    n.el = el;
+    return el;
   });
-  window.addEventListener('resize', place);
-  place();
+
   select(0);
 })();
